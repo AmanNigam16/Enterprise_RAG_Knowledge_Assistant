@@ -16,7 +16,16 @@ export async function extractTextFromFile(file: File): Promise<ExtractedSection[
 
   if (extension === "pdf" || file.type === "application/pdf") {
     ensurePdfRuntimePolyfills();
-    const { PDFParse } = await import("pdf-parse");
+    const [{ PDFParse }, { getData: getEmbeddedWorker }] = await Promise.all([
+      import("pdf-parse"),
+      import("pdf-parse/worker"),
+    ]);
+
+    // pdf.js defaults to a separate worker file, which Vercel does not trace
+    // because it is loaded through a runtime-computed import. pdf-parse ships
+    // an equivalent worker as a data URL for serverless environments.
+    PDFParse.setWorker(getEmbeddedWorker());
+
     const parser = new PDFParse({ data: buffer });
     const result = await parser.getText();
     await parser.destroy();
